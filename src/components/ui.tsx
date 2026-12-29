@@ -1,7 +1,7 @@
-﻿import type { ButtonHTMLAttributes, ReactNode } from 'react'
+import type { ButtonHTMLAttributes, ReactNode } from 'react'
 import type { LucideIcon } from 'lucide-react'
 import { Expand, X } from 'lucide-react'
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
 
 type WithIcon = { icon: LucideIcon }
 
@@ -51,21 +51,22 @@ export function ChartPanel({title, children, legend}: {
   title: string, children: ReactNode, legend: ReactNode
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
+  const [expanded, setExpanded] = useState(false)
   const body = <>
     <div className="legend">{legend}</div>
     <div className="plot">{children}</div>
-    <div className="axis">Elapsed time (s)</div>
+    <div className="axis">Timestamp (s)</div>
   </>
   return <section className="panel chart">
     <div className="panel-head"><h2>{title}</h2>
-      <Button icon={Expand} aria-label={'Expand ' + title} onClick={() => dialog.current?.showModal()} />
+      <Button icon={Expand} aria-label={'Expand ' + title} onClick={() => { setExpanded(true); dialog.current?.showModal() }} />
     </div>
     {body}
-    <dialog ref={dialog} aria-label={title}>
+    <dialog onClose={() => setExpanded(false)} ref={dialog} aria-label={title}>
       <div className="panel-head"><h2>{title}</h2>
         <Button icon={X} aria-label="Close chart" onClick={() => dialog.current?.close()} />
       </div>
-      {body}
+      {expanded && body}
     </dialog>
   </section>
 }

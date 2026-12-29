@@ -2,6 +2,9 @@
 import { Activity, Cable, ChartNoAxesCombined, ChevronDown, ChevronRight, FileText, FolderOpen,
   GitCompare, LayoutDashboard, LockKeyhole, Layers, Play, ScanLine, Upload, X } from 'lucide-react'
 import { Button, EmptyState, Status } from '../components/ui'
+import { generate, scenarios, missingCount, type Session } from '../telemetry/model'
+import { ImportDialog, Preview } from '../components/ImportDialog'
+import { Traces } from '../components/Charts'
 import { Overview } from './Overview'
 
 const pages = [
@@ -12,6 +15,8 @@ const pages = [
   {id: 'comparison', name: 'Test Comparison', icon: GitCompare, description: 'Side-by-side test session comparisons'},
   {id: 'reports', name: 'Reports', icon: FileText, description: 'Engineering report generation'},
 ]
+
+const demos = scenarios.map(generate)
 
 function currentPage() {
   return pages.find(p => typeof window !== 'undefined' && '#' + p.id === window.location.hash) ?? pages[0]!
@@ -33,7 +38,23 @@ function Airframe() {
 
 export function App() {
   const [page, setPage] = useState(currentPage)
-  const [preview, setPreview] = useState(false)
+  const [imports, setImports] = useState<Session[]>([])
+  const [selected, setSelected] = useState(() => {
+    if (typeof window === 'undefined') return ''
+    try { return localStorage.getItem('flightlens.visited') ? '' : 'demo:0' }
+    catch { return 'demo:0' }
+  })
+  useEffect(() => {
+    try { localStorage.setItem('flightlens.visited', '1') } catch { /* Storage may be disabled. */ }
+  }, [])
+  const synthetic = selected.startsWith('demo:')
+  const session = synthetic ? demos[Number(selected.slice(5))] :
+    imports.find(item => 'csv:' + item.id === selected)
+  const missing = session ? missingCount(session) : 0
+  function accept(item: Session) {
+    setImports(previous => [...previous.filter(s => s.id !== item.id), item])
+    setSelected('csv:' + item.id)
+  }
   const modal = useRef<HTMLDialogElement>(null)
   const overview = page.id === 'overview'
   useEffect(() => {
@@ -61,10 +82,14 @@ export function App() {
         <div className="breadcrumb"><Layers size={16} aria-hidden />Flight test <ChevronRight size={14} /> <span>{page.name}</span></div>
         <a className="mobile-brand" href="#overview"><ScanLine />FlightLens</a>
         <label><FolderOpen size={16} /><span>Test session</span>
-          <select aria-label="Test session" value={preview ? 'demo' : ''}
-            onChange={e => setPreview(e.target.value === 'demo')}>
+          <select aria-label="Test session" value={selected} onChange={e => setSelected(e.target.value)}>
             <option value="">No session selected</option>
-            <option value="demo">Illustrative demo</option>
+            <optgroup label="Synthetic datasets">
+              {demos.map((s, i) => <option key={s.id} value={'demo:' + i}>Synthetic · {s.id}</option>)}
+            </optgroup>
+            {imports.length > 0 && <optgroup label="Imported CSV">
+              {imports.map(s => <option key={s.id} value={'csv:' + s.id}>CSV · {s.id}</option>)}
+            </optgroup>}
           </select><ChevronDown size={14} />
         </label>
       </header>
@@ -72,24 +97,28 @@ export function App() {
         <div className="heading">
           <div><h1>{page.name}</h1><p>UAV flight test &amp; electrical diagnostics</p></div>
           {overview && <div className="actions">
-            <Button icon={preview ? X : Play} onClick={() => setPreview(!preview)}>{preview ? 'Exit Demo' : 'Try Demo'}</Button>
+            <Button icon={synthetic ? X : Play} onClick={() => setSelected(synthetic ? '' : 'demo:0')}>
+              {synthetic ? 'Clear Demo' : 'Try Demo'}
+            </Button>
             <Button icon={Upload} className="primary" onClick={() => modal.current?.showModal()}>Import Telemetry</Button>
           </div>}
         </div>
-        {preview && <div className="notice" role="status"><Status tone="warning">Illustrative demo</Status>Chart shapes only. No measurements or analysis.</div>}
-        {overview ? <Overview preview={preview} /> :
+        {synthetic && <div className="notice" role="status"><Status tone="warning">Synthetic</Status>
+          {session?.id} · Independent of Colony aircraft specifications.
+        </div>}
+        {missing > 0 && <div className="notice" role="status">
+          {missing} missing measurements · Gaps are preserved.
+        </div>}
+        {overview ? <Overview session={session} /> : page.id === 'telemetry' ? <>
+          <Traces session={session} />
+          {session && <section className="panel"><Preview session={session} /></section>}
+        </> :
           <section className="panel placeholder">
             <div className="panel-head"><h2>{page.name}</h2><Status>Planned</Status></div>
             <EmptyState icon={page.icon} title="Not available yet">{page.description} will be available in a future release.</EmptyState>
           </section>}
       </main>
     </div>
-    <dialog ref={modal} aria-label="Import Telemetry">
-      <div className="panel-head"><h2>Import Telemetry</h2>
-        <Button icon={X} aria-label="Close" onClick={() => modal.current?.close()} />
-      </div>
-      <p>Flight log import is planned for a future release. Try Demo to preview the layout without loading a file.</p>
-      <Button icon={Play} className="primary" onClick={() => { setPreview(true); modal.current?.close() }}>Try Demo</Button>
-    </dialog>
+    <ImportDialog modal={modal} onImport={accept} sessions={imports} />
   </>
 }
