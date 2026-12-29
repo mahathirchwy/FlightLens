@@ -1,10 +1,10 @@
-# FlightLens
+﻿# FlightLens
 
 FlightLens is a read-only workspace for UAV flight testing and electrical diagnostics. Its data sources will be imported flight records and synthetic telemetry. The application must never connect to aircraft controls, transmit commands, or modify source recordings.
 
-## Phase 1
+## Phase 2
 
-The application displays a responsive workspace with a read-only indicator and an empty telemetry state. It does not load or process flight data yet.
+The Overview includes a session selector, metric cards, expandable plots, a diagnostic timeline and a session summary. Try Demo displays illustrative chart shapes only. Import Telemetry explains the planned workflow without reading files. The other five destinations are layout previews. Navigation uses URL fragments and moves to the bottom on smaller screens.
 
 Planned work includes recorded telemetry analysis, electrical calculations, anomaly detection, interactive replay, test comparisons, and engineering reports.
 
