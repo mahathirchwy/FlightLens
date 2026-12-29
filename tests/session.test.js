@@ -1,4 +1,4 @@
-﻿import React from 'react'
+import React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, expect, test, vi } from 'vitest'
 import { App } from '../src/app/App'
@@ -13,7 +13,7 @@ test('first visit starts with labelled synthetic data', () => {
   vi.stubGlobal('localStorage', { getItem: () => null })
   const html = renderToStaticMarkup(React.createElement(App))
   expect(html).toContain('Clear Demo')
-  expect(html).toContain('Independent of Colony')
+  expect(html).toContain('Simulated data')
   expect(html).toContain('Latest sample')
 })
 

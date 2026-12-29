@@ -1,4 +1,4 @@
-﻿import type { Sample } from './model'
+import type { Sample } from './model'
 
 export const limits = { voltage: 22, current: 25, temperature: 55 }
 export type Limits = typeof limits
@@ -15,7 +15,13 @@ export type Diagnostic = {
   threshold: number
 }
 
-export function format(value: number | null, digits = 3) {
+export function reading(value: number | null, channel: keyof typeof units) {
+  if (value === null || !Number.isFinite(value)) return '—'
+  return channel === 'power' || channel === 'energy' ? value.toFixed(2) : format(value)
+}
+
+export function format(value: number | null) {
+  const digits = 3
   if (value === null || !Number.isFinite(value)) return '—'
   if (value !== 0 && Math.abs(value) < 10 ** -digits) return value.toExponential(2)
   return String(Number(value.toFixed(digits)))

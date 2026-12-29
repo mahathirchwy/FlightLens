@@ -9,3 +9,7 @@ coverage/
 .idea/
 .DS_Store
 local-data/
+
+__pycache__/
+*.py[cod]
+.vercel/

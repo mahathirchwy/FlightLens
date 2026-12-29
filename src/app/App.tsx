@@ -1,7 +1,7 @@
-﻿import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Activity, Cable, ChartNoAxesCombined, ChevronDown, ChevronRight, FolderOpen,
-  LayoutDashboard, LockKeyhole, Layers, Play, ScanLine, Upload, X } from 'lucide-react'
-import { Button, Status } from '../components/ui'
+  LayoutDashboard, LockKeyhole, Layers, Play, Upload, X } from 'lucide-react'
+import { Button } from '../components/ui'
 import { generate, scenarios, missingCount, type Session } from '../telemetry/model'
 import { ImportDialog } from '../components/ImportDialog'
 import { limits } from '../telemetry/analysis'
@@ -21,17 +21,20 @@ function currentPage() {
 }
 
 function Airframe() {
-  return <svg viewBox="0 0 200 170" className="airframe" fill="none" stroke="currentColor" aria-hidden>
-    <path strokeDasharray="3 5" d="M100 0V170M0 85H200" />
-    <circle cx="100" cy="85" r="73" opacity=".35" />
-    {[0, 90, 180, 270].map(angle => <g key={angle} transform={`rotate(${angle} 100 85)`}>
-      <path d="M84 76L54 44Q49 33 59 39L91 69" />
-      <circle cx="55" cy="40" r="34" />
-      <circle cx="55" cy="40" r="6" />
-      <path d="M55 40Q59 27 82 28L55 40Q51 53 28 52Z" />
-    </g>)}
-    <path d="M84 66L100 57L116 66V104L100 113L84 104ZM90 72L100 67L110 72V98L100 103L90 98Z" />
+  return <svg viewBox="0 0 220 168" className="airframe" aria-hidden="true">
+    <g fill="none" stroke="currentColor" strokeWidth=".65">
+      <path strokeDasharray="3 5" d="M110 2V166M0 75H220" />
+      <path d="M4 18V8H14M206 8H216V18M216 150V160H206M14 160H4V150" />
+      <circle cx="110" cy="75" r="55" opacity=".45" />
+    </g>
+    <path fill="currentColor" d="M110 19Q116 24 117 56L202 76L206 88L117 80L114 124L140 135L141 142L113 139L110 148L107 139L79 142L80 135L106 124L103 80L14 88L18 76L103 56Q104 24 110 19Z" />
   </svg>
+}
+
+function Brand({mobile = false}: {mobile?: boolean}) {
+  return <a href="#overview" className={mobile ? 'mobile-brand' : 'brand'}>
+    <img src="/mark.svg" width="33" height="33" alt="" />FlightLens
+  </a>
 }
 
 export function App() {
@@ -68,19 +71,19 @@ export function App() {
 
   return <>
     <aside>
-      <a className="brand" href="#overview"><ScanLine size={29} />Flight<span>Lens</span></a>
+      <Brand />
       <div className="nav-label">Workspace</div>
-      <nav aria-label="Workspace">{pages.map(p =>
+      <nav aria-label="Workspace">{pages.map((p, i) =>
         <a key={p.id} href={'#' + p.id} aria-label={p.name} aria-current={p === page ? 'page' : undefined}>
-          <p.icon size={18} aria-hidden /><span>{p.name}</span>
+          <p.icon size={18} aria-hidden /><span>{p.name}</span><small aria-hidden>0{i + 1}</small>
         </a>)}</nav>
       <Airframe />
       <div className="mode"><LockKeyhole size={15} />Read-only workspace</div>
     </aside>
     <div className="workspace">
       <header>
-        <div className="breadcrumb"><Layers size={16} aria-hidden />Flight test <ChevronRight size={14} /> <span>{page.name}</span></div>
-        <a className="mobile-brand" href="#overview"><ScanLine />FlightLens</a>
+        <div className="breadcrumb"><Layers size={16} aria-hidden />Flight test workspace <ChevronRight size={14} /> <span>{page.name}</span></div>
+        <Brand mobile />
         <label><FolderOpen size={16} /><span>Test session</span>
           <select aria-label="Test session" value={selected} onChange={e => setSelected(e.target.value)}>
             <option value="">No session selected</option>
@@ -95,7 +98,11 @@ export function App() {
       </header>
       <main>
         <div className="heading">
-          <div><h1>{page.name}</h1><p>UAV flight test &amp; electrical diagnostics</p></div>
+          <div>
+            <h1>{page.name}</h1>
+            {synthetic ? <p role="status">Simulated data · Does not represent real aircraft specifications.</p>
+              : <p>Recorded flight telemetry &amp; electrical diagnostics</p>}
+          </div>
           <div className="actions">
             <Button icon={synthetic ? X : Play} onClick={() => setSelected(synthetic ? '' : 'demo:0')}>
               {synthetic ? 'Clear Demo' : 'Try Demo'}
@@ -103,14 +110,10 @@ export function App() {
             <Button icon={Upload} className="primary" onClick={() => modal.current?.showModal()}>Import Telemetry</Button>
           </div>
         </div>
-        {synthetic && <div className="notice" role="status"><Status tone="warning">Synthetic</Status>
-          {session?.id} · Independent of Colony aircraft specifications.
-        </div>}
         {missing > 0 && <div className="notice" role="status">
           {missing} missing measurements · Gaps are preserved.
         </div>}
         <Overview key={revision + ':' + selected} session={session} page={page.id} thresholds={thresholds} update={setThresholds} />
-
       </main>
     </div>
     <ImportDialog modal={modal} onImport={accept} sessions={imports} />

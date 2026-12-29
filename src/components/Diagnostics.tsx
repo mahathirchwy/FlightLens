@@ -1,4 +1,4 @@
-﻿import { Activity, History, RotateCcw } from 'lucide-react'
+import { Activity, History, RotateCcw } from 'lucide-react'
 import { useState } from 'react'
 import { limits, sensors, units, warnings, type Diagnostic, type Limits } from '../telemetry/analysis'
 import { Button, EmptyState, Status, Table } from './ui'
@@ -20,7 +20,7 @@ export function Thresholds({values, update}: {values: Limits, update: (v: Limits
           onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur() }} />
       </label>)}
     </div>
-    <p className="note">For illustration only. These are not aircraft operating limits. Press Enter or leave a field to apply. Red points mark readings strictly outside the thresholds.</p>
+    <p className="note">For illustration only. These are not aircraft operating limits. Press Enter or leave a field to apply. Orange points mark readings strictly outside the thresholds.</p>
   </section>
 }
 

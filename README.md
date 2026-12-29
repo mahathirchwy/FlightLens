@@ -1,51 +1,95 @@
-﻿# FlightLens
+# FlightLens
 
-FlightLens is a read-only UAV flight-test workspace. It works with recorded CSV files and deterministic synthetic data. It has no aircraft connection, control commands or write access to recordings.
+**An independent, civilian engineering prototype for offline analysis of recorded UAV telemetry.**
 
-## Phase 4
+FlightLens helps an engineer review a flight log without opening several spreadsheets or connecting to an aircraft. It puts voltage, current, temperature, power and energy on the same time axis. Select a flagged reading to inspect the measurements that produced it.
 
-On first visit, Overview opens a synthetic normal-operation session. **Clear Demo** empties the workspace. **Try Demo** reopens it. The session selector also offers voltage sag, current spikes, elevated temperature and missing measurements. All five scenarios are illustrative, independent of Colony aircraft specifications. Each contains 241 samples spaced one second apart.
+![FlightLens Overview with synthetic voltage, current, temperature, power and energy traces](docs/overview.png)
 
-**Import Telemetry** accepts a file by browsing or dropping it into the dialog. Download the example there, review the first ten time-ordered rows and confirm loading. A matching imported ID prompts replacement in memory. The current selection follows navigation. Telemetry Explorer shows the traces and preview. Refreshing discards imports. Only the first-visit flag is stored locally.
+## Why this exists
 
-Overview opens at the latest sample. Drag the scrubber or use its arrow keys to inspect recorded samples. The dashed chart cursor and cards follow the selection. Hovering synchronizes chart tooltips by timestamp. Changing sessions resets the selection to the latest sample.
+A peak current value alone does not show whether voltage fell at the same moment. Irregular sampling makes a simple average misleading, and treating a missing reading as zero can distort an energy estimate. FlightLens keeps each sample tied to its timestamp, displays gaps and reports how much of the recording contributes to its energy calculation.
 
-Electrical Analysis shows session extrema and time-weighted power. Instantaneous power in watts is voltage times current. Signed energy in Wh sums the average power at each pair of consecutive endpoints multiplied by their elapsed seconds and divided by 3600. Missing voltage or current excludes both adjoining intervals. Energy resumes from the known subtotal, with incomplete coverage labelled. A missing temperature does not interrupt power. A recording with no covered intervals has no energy total or average power.
+## Explore a recording
 
-Diagnostics flags individual readings below 22 V, above 25 A or above 55 °C by default, plus each missing measurement. The thresholds are illustrative only and independent of aircraft specifications. Select a timestamp in the table to inspect that sample. Threshold changes apply across sessions until refresh.
+The first visit opens a simulated session. Choose **Voltage sag** from the session selector, open **Diagnostics** and select an event timestamp. The cursor and measurement cards follow that sample across all four views.
 
-## CSV format
+| View | What to inspect |
+| --- | --- |
+| Overview | Selected readings, synchronized charts, event timeline and session summary |
+| Telemetry Explorer | Expandable plots, keyboard-accessible sample scrubber and the first ten records |
+| Electrical Analysis | Peak and time-weighted power, sensor extrema, energy and valid interval coverage |
+| Diagnostics | Editable illustrative thresholds, flagged samples and missing measurements |
 
-Use UTF-8, comma separators, one record per line and one session per file. Maximum 5 MiB, 20,000 samples and 100 columns. Headers are case insensitive and can appear in any order. Extra columns are ignored.
+**Clear Demo** returns to an empty workspace. **Try Demo** reopens the normal session. **Import Telemetry** accepts a file by browsing or drag-and-drop. Review the preview before loading. Importing the same session ID again offers replacement in memory. Reloading clears imports and threshold changes.
+
+### CSV format
+
+Try [the synthetic example](examples/synthetic.csv) in either the browser or CLI. A template is also available in the import dialog.
 
 ```csv
 timestamp_s,voltage_v,current_a,temperature_c,sensor_status,session_id
-0,24.61,11.7,25.1,ok,synthetic-example
-1,,12.1,25.2,partial,synthetic-example
+0,24,10,25,ok,synthetic-bench
+2,24,12,26,ok,synthetic-bench
+5,,11,27,partial,synthetic-bench
 ```
 
-Timestamps must be unique, non-negative seconds. Voltage must be non-negative. Signed current is allowed. Temperature is in degrees Celsius. Use blank cells, NA, N/A or null for missing measurements. These values remain gaps. Sensor status and session ID are required text fields up to 100 characters each. Quote fields containing commas and double embedded quotes.
+- Use one UTF-8 CSV per session, one record per line, up to 5 MiB, 20,000 samples and 100 columns. Column order and header capitalization can vary.
+- Supply unique non-negative timestamps in seconds. Both tools sort by timestamp. Voltage must be non-negative. Current can be signed. Temperature is in degrees Celsius.
+- Use empty cells, `NA`, `N/A` or `null` for missing measurements. Zero is a valid reading. Sensor status and session ID are required text fields up to 100 characters each.
 
-## Development
+## Electrical methodology
 
-Use Node.js 24 and npm 11. Use the checked-in lockfile. The Phase 3 security review predates the current dependency upgrades. Keep the development server on loopback.
+1. **Power** at sample *i* is `Pᵢ = Vᵢ × Iᵢ` in watts. Negative current contributes negative power.
+2. **Energy** uses trapezoidal integration. Each valid interval contributes `(Pᵢ₋₁ + Pᵢ) / 2 × (tᵢ − tᵢ₋₁) / 3600` watt-hours.
+3. **Average power** divides integrated watt-seconds by covered seconds. Extrema use the available measurements of each channel independently.
+
+An interval counts only when both endpoints have valid power. The cumulative trace resumes from the known subtotal after a gap. Missing temperature alone does not interrupt integration. With no valid interval, total energy and average power are unavailable. A long interval between valid rows is integrated as recorded. Neither tool infers missing rows from an assumed sample rate.
+
+Power and energy readings display two decimals. Calculations use unrounded values. The [shared test fixture](examples/synthetic.csv) covers five of ten seconds and integrates to 840 watt-seconds, displayed as **0.23 Wh** of partial energy.
+
+## Run locally
+
+Use Node.js 24 and npm 11. Installation requires package registry access.
 
 ```sh
 npm ci
-npm test
-npm run lint
-npm run build
 npm run dev
 ```
 
-The build checks TypeScript and produces static assets in `dist/`. Use `npm run preview` for a local production preview.
+Open the local URL printed by Vite. The React and TypeScript frontend uses Recharts, Lucide React, Tailwind CSS and local CSS. Data processing runs in the browser. No account, API key, Python runtime or backend is required. Only the first-visit flag is stored in browser storage.
 
-## Layout
+## Standalone Python CLI
 
-- `src/app/` contains navigation, shared session selection and Overview.
-- `src/telemetry/` defines the model, CSV validation and synthetic scenarios.
-- `src/components/` contains reusable controls, import preview and Recharts plots.
-- `src/styles/` contains Tailwind CSS and workspace styles.
-- `tests/` covers parsing, synthetic data, session rendering and empty states.
+Use Python 3.11 or later. The CLI uses only the standard library and reads the file without modifying it.
 
-Keep local recordings in the ignored `local-data/` directory and out of version control.
+```sh
+python tools/flightlens.py examples/synthetic.csv
+python tools/flightlens.py --help
+```
+
+Substitute your CSV path to print measurement ranges, missing counts, coverage, peak and mean power, and signed energy. Invalid input produces an error and a nonzero exit status.
+
+## Verification
+
+Run from the repository root.
+
+```sh
+npm test
+npm run lint
+npm run build
+python -m unittest discover -s tools -v
+npm audit
+```
+
+Vitest and Python unittest exercise the same example recording. The build runs TypeScript checks before bundling. The audit needs registry access. See [SECURITY.md](SECURITY.md) for verification limits.
+
+## Static deployment
+
+The [Vercel configuration](vercel.json) selects Vite, runs `npm run build` and serves `dist/`. Use the repository root as the project directory. Hash navigation keeps all four views on the same static entry point. The standalone Python tools are outside the web bundle. Run `npm run preview` to check the built site locally.
+
+## Scope and limitations
+
+The five deterministic demonstrations cover normal operation, voltage sag, current spikes, elevated temperature and missing measurements. They simulate electrical patterns independently of real aircraft specifications. The initial thresholds of 22 V, 25 A and 55 °C illustrate comparisons only. Flags identify individual readings strictly outside those thresholds or missing measurements. They do not establish a fault cause or airworthiness.
+
+FlightLens is read-only and has no aircraft communication or control capability. It is unaffiliated with aircraft manufacturers and is intended for civilian engineering demonstrations.

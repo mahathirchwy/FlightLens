@@ -1,0 +1,6 @@
+timestamp_s,voltage_v,current_a,temperature_c,sensor_status,session_id
+0,24,10,25,ok,synthetic-bench
+2,24,12,26,ok,synthetic-bench
+5,,11,27,partial,synthetic-bench
+7,23,10,,partial,synthetic-bench
+10,22,-1,28,ok,synthetic-bench
