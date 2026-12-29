@@ -1,19 +1,17 @@
 ﻿import { useEffect, useRef, useState } from 'react'
-import { Activity, Cable, ChartNoAxesCombined, ChevronDown, ChevronRight, FileText, FolderOpen,
-  GitCompare, LayoutDashboard, LockKeyhole, Layers, Play, ScanLine, Upload, X } from 'lucide-react'
-import { Button, EmptyState, Status } from '../components/ui'
+import { Activity, Cable, ChartNoAxesCombined, ChevronDown, ChevronRight, FolderOpen,
+  LayoutDashboard, LockKeyhole, Layers, Play, ScanLine, Upload, X } from 'lucide-react'
+import { Button, Status } from '../components/ui'
 import { generate, scenarios, missingCount, type Session } from '../telemetry/model'
-import { ImportDialog, Preview } from '../components/ImportDialog'
-import { Traces } from '../components/Charts'
+import { ImportDialog } from '../components/ImportDialog'
+import { limits } from '../telemetry/analysis'
 import { Overview } from './Overview'
 
 const pages = [
-  {id: 'overview', name: 'Overview', icon: LayoutDashboard, description: ''},
-  {id: 'telemetry', name: 'Telemetry Explorer', icon: ChartNoAxesCombined, description: 'Channel selection and interactive flight replay'},
-  {id: 'electrical', name: 'Electrical Analysis', icon: Cable, description: 'Power, energy and electrical load calculations'},
-  {id: 'diagnostics', name: 'Diagnostics', icon: Activity, description: 'Anomaly detection and event review'},
-  {id: 'comparison', name: 'Test Comparison', icon: GitCompare, description: 'Side-by-side test session comparisons'},
-  {id: 'reports', name: 'Reports', icon: FileText, description: 'Engineering report generation'},
+  {id: 'overview', name: 'Overview', icon: LayoutDashboard},
+  {id: 'telemetry', name: 'Telemetry Explorer', icon: ChartNoAxesCombined},
+  {id: 'electrical', name: 'Electrical Analysis', icon: Cable},
+  {id: 'diagnostics', name: 'Diagnostics', icon: Activity},
 ]
 
 const demos = scenarios.map(generate)
@@ -51,12 +49,14 @@ export function App() {
   const session = synthetic ? demos[Number(selected.slice(5))] :
     imports.find(item => 'csv:' + item.id === selected)
   const missing = session ? missingCount(session) : 0
+  const [revision, setRevision] = useState(0)
   function accept(item: Session) {
+    setRevision(n => n + 1)
     setImports(previous => [...previous.filter(s => s.id !== item.id), item])
     setSelected('csv:' + item.id)
   }
   const modal = useRef<HTMLDialogElement>(null)
-  const overview = page.id === 'overview'
+  const [thresholds, setThresholds] = useState(limits)
   useEffect(() => {
     function navigate() {
       setPage(currentPage())
@@ -96,12 +96,12 @@ export function App() {
       <main>
         <div className="heading">
           <div><h1>{page.name}</h1><p>UAV flight test &amp; electrical diagnostics</p></div>
-          {overview && <div className="actions">
+          <div className="actions">
             <Button icon={synthetic ? X : Play} onClick={() => setSelected(synthetic ? '' : 'demo:0')}>
               {synthetic ? 'Clear Demo' : 'Try Demo'}
             </Button>
             <Button icon={Upload} className="primary" onClick={() => modal.current?.showModal()}>Import Telemetry</Button>
-          </div>}
+          </div>
         </div>
         {synthetic && <div className="notice" role="status"><Status tone="warning">Synthetic</Status>
           {session?.id} · Independent of Colony aircraft specifications.
@@ -109,14 +109,8 @@ export function App() {
         {missing > 0 && <div className="notice" role="status">
           {missing} missing measurements · Gaps are preserved.
         </div>}
-        {overview ? <Overview session={session} /> : page.id === 'telemetry' ? <>
-          <Traces session={session} />
-          {session && <section className="panel"><Preview session={session} /></section>}
-        </> :
-          <section className="panel placeholder">
-            <div className="panel-head"><h2>{page.name}</h2><Status>Planned</Status></div>
-            <EmptyState icon={page.icon} title="Not available yet">{page.description} will be available in a future release.</EmptyState>
-          </section>}
+        <Overview key={revision + ':' + selected} session={session} page={page.id} thresholds={thresholds} update={setThresholds} />
+
       </main>
     </div>
     <ImportDialog modal={modal} onImport={accept} sessions={imports} />

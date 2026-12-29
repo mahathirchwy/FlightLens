@@ -1,47 +1,100 @@
-﻿import { Activity, BatteryMedium, Bolt, ClipboardList, Gauge, History, Thermometer, Zap } from 'lucide-react'
-import { EmptyState, MetricCard, Status, Table } from '../components/ui'
-
-import type { Session } from '../telemetry/model'
+﻿import { useMemo, useState } from 'react'
+import { Activity, BatteryMedium, Bolt, ClipboardList, Gauge, Thermometer, Zap } from 'lucide-react'
+import { EmptyState, MetricCard } from '../components/ui'
 import { Traces } from '../components/Charts'
+import { Events, Thresholds } from '../components/Diagnostics'
+import { Preview } from '../components/ImportDialog'
+import { analyze, format, limits, units, type Analysis, type Limits } from '../telemetry/analysis'
+import type { Session } from '../telemetry/model'
 
-const cyan = '#42d9f5'
-const violet = '#ad9aff'
 const metrics = [
-  {label: 'Voltage', unit: 'V', icon: BatteryMedium, color: cyan},
-  {label: 'Current', unit: 'A', icon: Zap, color: '#ffc370'},
-  {label: 'Power', unit: 'W', icon: Gauge, color: violet},
-  {label: 'Energy consumed', unit: 'Wh', icon: Bolt, color: '#51d4b7'},
-  {label: 'Temperature', unit: '°C', icon: Thermometer, color: '#ff9977'},
-]
+  {key: 'voltage', label: 'Voltage', icon: BatteryMedium, color: '#42d9f5'},
+  {key: 'current', label: 'Current', icon: Zap, color: '#ffc370'},
+  {key: 'power', label: 'Power', icon: Gauge, color: '#ad9aff'},
+  {key: 'energy', label: 'Cumulative energy', icon: Bolt, color: '#51d4b7'},
+  {key: 'temperature', label: 'Temperature', icon: Thermometer, color: '#ff9977'},
+] as const
 
-export function Overview({session}: {session?: Session}) {
-  const last = session?.samples.at(-1)
-  const values = [last?.voltage, last?.current, undefined, undefined, last?.temperature]
-  const duration = last && session ? Number((last.timestamp - session.samples[0]!.timestamp).toPrecision(10)) : null
+function Statistics({data}: {data: Analysis}) {
+  const stats = [
+    ['Average power', format(data.averagePower), 'W'],
+    ['Peak power', format(data.peakPower), 'W'],
+    ['Minimum voltage', format(data.minVoltage), 'V'],
+    ['Peak current', format(data.peakCurrent), 'A'],
+    ['Maximum temperature', format(data.maxTemperature), '°C'],
+    [data.skipped ? 'Partial energy' : 'Total energy', format(data.totalEnergy, 5), 'Wh'],
+  ]
+  return <section className="panel">
+    <div className="panel-head"><h2>Session statistics</h2></div>
+    <dl className="stats">{stats.map(([name, value, unit]) =>
+      <div key={name}><dt>{name}</dt><dd>{value} {unit}</dd></div>)}</dl>
+    <p className="note">Power = voltage × current. Energy adds (P₁ + P₂) / 2 × Δt / 3600 for each valid interval in seconds.
+      Average power = integrated watt-seconds / covered seconds. Negative current subtracts energy.</p>
+    <p className="note">Coverage · {format(data.covered)} of {format(data.duration)} s. Intervals with missing power are excluded.</p>
+  </section>
+}
+
+type Props = {
+  session?: Session
+  page?: string
+  thresholds?: Limits
+  update?: (values: Limits) => void
+}
+
+export function Overview({session, page = 'overview', thresholds = limits, update}: Props) {
+  const data = useMemo(() => analyze(session?.samples ?? [], thresholds), [session, thresholds])
+  const [position, setPosition] = useState<number>()
+  const index = position ?? data.rows.length - 1
+  const sample = data.rows[index]
+  if (!session || !sample) return <section className="panel">
+    <EmptyState icon={Activity} title="No telemetry loaded">Try Demo or import a CSV to begin.</EmptyState>
+  </section>
+
   const summary = {
-    Session: session?.id ?? 'None selected',
-    Source: session?.source ?? '—',
-    Duration: duration === null ? '—' : duration + ' s',
-    'Total samples': session?.samples.length ?? '—',
-    'Latest sensor status': last?.status ?? '—',
+    Session: session.id,
+    Source: session.source,
+    Duration: format(data.duration) + ' s',
+    'Total samples': data.rows.length,
+    [data.skipped ? 'Partial energy' : 'Total energy']: format(data.totalEnergy, 5) + ' Wh',
   }
+  function inspect(i: number) {
+    setPosition(i)
+    document.getElementById('inspection')?.scrollIntoView({block: 'start'})
+  }
+  const overview = page === 'overview'
+  const diagnostics = page === 'diagnostics'
+  const timeline = <Events key={JSON.stringify(thresholds)} events={data.events} inspect={inspect} compact={overview} />
   return <>
-    {last && <div className="sample-label">Latest sample · {last.timestamp} s · Power and energy calculations pending</div>}
-    <div className="metrics">{metrics.map((m, i) =>
-      <MetricCard key={m.label} {...m} value={values[i]?.toString()} />)}</div>
-    <Traces session={session} />
-    <div className="details">
-      <section className="panel">
-        <div className="panel-head"><h2><History />Diagnostic timeline</h2><Status>Not run</Status></div>
-        <Table label="Diagnostic events" columns={['Time', 'Severity', 'Event']} rows={[]}
-          empty={<EmptyState icon={Activity} title="No diagnostic events">Diagnostics are unavailable in this version.</EmptyState>} />
-      </section>
+    {diagnostics && update && <Thresholds values={thresholds} update={update} />}
+    {page === 'electrical' && <Statistics data={data} />}
+    <section className="panel inspector" id="inspection">
+      <div className="sample-label">{index === data.rows.length - 1 ? 'Latest sample' : 'Selected sample'} · {sample.timestamp} s
+        <span>Sensor · {sample.status}</span>
+      </div>
+      <input type="range" min={0} max={data.rows.length - 1} value={index} disabled={data.rows.length === 1}
+        aria-label="Inspect recorded timestamp" aria-valuetext={sample.timestamp + ' seconds'}
+        onChange={e => setPosition(e.target.valueAsNumber)} />
+      <small>{data.rows[0]!.timestamp} s</small><small>{data.rows.at(-1)!.timestamp} s</small>
+    </section>
+    <div className="metrics">{metrics.map(m =>
+      <MetricCard key={m.key} label={m.label} icon={m.icon} color={m.color}
+        unit={units[m.key]} value={format(sample[m.key], m.key === 'energy' ? 5 : 3)} />)}</div>
+    {(data.skipped > 0 || !data.duration) && <div className="notice">
+      {data.covered ? 'Partial energy' : 'No complete power intervals'} · {format(data.covered)} of {format(data.duration)} s covered.
+      Missing endpoints are excluded.
+    </div>}
+    {!diagnostics && <a className="chart-key" href="#diagnostics">Red points · Illustrative threshold violations · Configure in Diagnostics</a>}
+    <Traces rows={data.rows} timestamp={sample.timestamp} mode={page} />
+    {overview && <div className="details">
+      {timeline}
       <section className="panel">
         <div className="panel-head"><h2><ClipboardList />Test session summary</h2></div>
         <dl>{Object.entries(summary).map(([name, value]) =>
           <div key={name}><dt>{name}</dt><dd>{value}</dd></div>
         )}</dl>
       </section>
-    </div>
+    </div>}
+    {diagnostics && timeline}
+    {page === 'telemetry' && <section className="panel"><Preview session={session} /></section>}
   </>
 }

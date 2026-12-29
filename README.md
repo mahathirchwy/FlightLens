@@ -2,13 +2,17 @@
 
 FlightLens is a read-only UAV flight-test workspace. It works with recorded CSV files and deterministic synthetic data. It has no aircraft connection, control commands or write access to recordings.
 
-## Phase 3
+## Phase 4
 
 On first visit, Overview opens a synthetic normal-operation session. **Clear Demo** empties the workspace. **Try Demo** reopens it. The session selector also offers voltage sag, current spikes, elevated temperature and missing measurements. All five scenarios are illustrative, independent of Colony aircraft specifications. Each contains 241 samples spaced one second apart.
 
 **Import Telemetry** accepts a file by browsing or dropping it into the dialog. Download the example there, review the first ten time-ordered rows and confirm loading. A matching imported ID prompts replacement in memory. The current selection follows navigation. Telemetry Explorer shows the traces and preview. Refreshing discards imports. Only the first-visit flag is stored locally.
 
-Overview displays the latest sample, including gaps. Power, energy, replay, anomaly detection, test comparisons and reports remain planned.
+Overview opens at the latest sample. Drag the scrubber or use its arrow keys to inspect recorded samples. The dashed chart cursor and cards follow the selection. Hovering synchronizes chart tooltips by timestamp. Changing sessions resets the selection to the latest sample.
+
+Electrical Analysis shows session extrema and time-weighted power. Instantaneous power in watts is voltage times current. Signed energy in Wh sums the average power at each pair of consecutive endpoints multiplied by their elapsed seconds and divided by 3600. Missing voltage or current excludes both adjoining intervals. Energy resumes from the known subtotal, with incomplete coverage labelled. A missing temperature does not interrupt power. A recording with no covered intervals has no energy total or average power.
+
+Diagnostics flags individual readings below 22 V, above 25 A or above 55 °C by default, plus each missing measurement. The thresholds are illustrative only and independent of aircraft specifications. Select a timestamp in the table to inspect that sample. Threshold changes apply across sessions until refresh.
 
 ## CSV format
 
@@ -24,7 +28,7 @@ Timestamps must be unique, non-negative seconds. Voltage must be non-negative. S
 
 ## Development
 
-Use Node.js 24 and npm 11. Review [dependency risks](SECURITY.md) before running local tooling. Keep the development server on loopback.
+Use Node.js 24 and npm 11. Use the checked-in lockfile. The Phase 3 security review predates the current dependency upgrades. Keep the development server on loopback.
 
 ```sh
 npm ci

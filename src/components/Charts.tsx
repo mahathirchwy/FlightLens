@@ -1,15 +1,12 @@
 ﻿import { lazy, Suspense } from 'react'
-import { Activity } from 'lucide-react'
-import type { Session } from '../telemetry/model'
-import { EmptyState } from './ui'
+import type { Analysis } from '../telemetry/analysis'
 
 const LoadedTraces = lazy(() => import('./Traces'))
 
-export function Traces({session}: {session?: Session}) {
-  if (!session) return <section className="panel">
-    <EmptyState icon={Activity} title="No telemetry loaded">Try Demo or import a CSV to begin.</EmptyState>
-  </section>
+export type TraceProps = {rows: Analysis['rows'], timestamp: number, mode: string}
+
+export function Traces(props: TraceProps) {
   return <Suspense fallback={<div role="status">Loading charts…</div>}>
-    <LoadedTraces session={session} />
+    <LoadedTraces {...props} />
   </Suspense>
 }

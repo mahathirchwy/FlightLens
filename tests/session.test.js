@@ -39,5 +39,21 @@ test('cards show the latest sample without filling in missing values', () => {
   expect(html).toContain('12.1')
   expect(html).toContain('25.2')
   expect(html).not.toContain('24.61')
-  expect(html).toContain('Not run')
+  expect(html).toContain('Missing voltage')
+})
+
+test.each([
+  ['#overview', 'Test session summary'],
+  ['#telemetry', 'First ten samples'],
+  ['#electrical', 'Average power'],
+  ['#diagnostics', 'Illustrative thresholds'],
+])('navigation renders the active recording on %s', (hash, content) => {
+  vi.stubGlobal('window', { location: { hash } })
+  vi.stubGlobal('localStorage', { getItem: () => null })
+  const html = renderToStaticMarkup(React.createElement(App))
+  expect(html).toContain(content)
+  expect(html).toContain('Inspect recorded timestamp')
+  expect(html).toContain('240 s')
+  expect(html).not.toContain('Test Comparison')
+  expect(html).not.toContain('Reports')
 })
