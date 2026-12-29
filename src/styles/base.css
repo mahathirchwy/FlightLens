@@ -1,0 +1,12 @@
+@import "tailwindcss";
+
+body {
+  background: #f4f6f9;
+  color: #13243a;
+  font-family: system-ui, sans-serif;
+}
+
+.plot {
+  background-image: radial-gradient(#dce4ee 1px, transparent 1px);
+  background-size: 18px 18px;
+}
